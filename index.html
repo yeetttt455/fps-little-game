@@ -85,8 +85,11 @@
   #countdown.active { display:flex; }
   #countdown span { font-family:'Orbitron',sans-serif; font-size:6rem; font-weight:900; color:#3a5a3a; }
 
-  /* ===== YOUTUBE PLAYER ===== */
-  #yt-container { position:fixed; bottom:-1000px; left:-1000px; width:1px; height:1px; overflow:hidden; z-index:-1; }
+  /* ===== MUSIC SELECTOR ===== */
+  .music-selector { margin:0 0 22px; text-align:left; }
+  .music-selector label { display:block; font-size:0.7rem; letter-spacing:4px; text-transform:uppercase; color:#3a5a3a; margin-bottom:8px; text-align:center; }
+  .music-selector select { display:block; width:100%; padding:11px 14px; background:#fff; border:1.5px solid #2a2a2a; color:#1a1a1a; font-family:'Share Tech Mono',monospace; font-size:0.82rem; letter-spacing:1px; cursor:pointer; outline:none; transition:all 0.2s; }
+  .music-selector select:hover, .music-selector select:focus { border-color:#3a5a3a; background:#f8f8f4; }
 
   /* ===== HITMARKER ===== */
   #hitmarker { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none; z-index:55; display:none; }
@@ -98,8 +101,8 @@
   #hitmarker .hm4 { transform:translate(4px,4px) rotate(45deg); }
 </style>
 
-<!-- YouTube hidden player -->
-<div id="yt-container"><div id="yt-player"></div></div>
+<!-- Background Music -->
+<audio id="bgm-audio" loop preload="auto" src="bgm1.mp3"></audio>
 
 <!-- MENU SCREEN -->
 <div id="menu-screen" class="screen active">
@@ -111,6 +114,14 @@
       <h1 class="title">戰術訓練</h1>
       <h2 class="subtitle">射擊模擬系統</h2>
       <div style="width:60px;height:2px;background:#3a5a3a;margin:0 auto 28px;"></div>
+      <div class="music-selector">
+        <label>♫ 背景音樂 ♫</label>
+        <select id="music-select" onchange="changeMusic()">
+          <option value="bgm1.mp3">我有一枝槍</option>
+          <option value="bgm2.mp3">我愛中華</option>
+          <option value="bgm3.mp3">黃埔軍魂</option>
+        </select>
+      </div>
       <button class="btn" onclick="showScreen('game-select')">開始訓練</button>
       <button class="btn" onclick="showScreen('settings-screen')">系統設定</button>
       <div style="margin-top:24px;font-size:0.65rem;color:#999;letter-spacing:3px;">OT REHABILITATION SYSTEM v1.0</div>
@@ -311,23 +322,33 @@ function playShoot() {
   src.start();
 }
 
-// ===================== YOUTUBE MUSIC =====================
-let ytPlayer = null, ytReady = false;
-function onYouTubeIframeAPIReady() {
-  ytPlayer = new YT.Player('yt-player', {
-    height:'1', width:'1',
-    videoId:'imvIQ00L5w8',
-    playerVars:{ autoplay:1, loop:1, playlist:'imvIQ00L5w8', controls:0 },
-    events:{ onReady: function(e){ ytReady=true; e.target.setVolume(CFG.musicVol); e.target.playVideo(); }}
-  });
+// ===================== BACKGROUND MUSIC =====================
+const bgmAudio = document.getElementById('bgm-audio');
+bgmAudio.volume = CFG.musicVol / 100;
+
+function changeMusic() {
+  const sel = document.getElementById('music-select');
+  const wasPlaying = !bgmAudio.paused;
+  bgmAudio.src = sel.value;
+  if (wasPlaying) bgmAudio.play().catch(()=>{});
 }
-function setMusicVol(v) { if(ytReady) ytPlayer.setVolume(v); }
-// Load YT API
-(function(){
-  var s=document.createElement('script');
-  s.src='https://www.youtube.com/iframe_api';
-  document.head.appendChild(s);
-})();
+function setMusicVol(v) { bgmAudio.volume = v / 100; }
+
+// Start music on first user interaction (browser autoplay policy)
+let musicStarted = false;
+document.addEventListener('click', function startMusic() {
+  if (!musicStarted) {
+    bgmAudio.play().catch(()=>{});
+    musicStarted = true;
+  }
+}, { once: false });
+// Also try on first pointerdown for mobile
+document.addEventListener('pointerdown', function() {
+  if (!musicStarted) {
+    bgmAudio.play().catch(()=>{});
+    musicStarted = true;
+  }
+}, { once: true });
 
 // ===================== SCREEN MANAGEMENT =====================
 function showScreen(id) {
