@@ -1,0 +1,832 @@
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { overflow:hidden; background:#111; font-family:'Share Tech Mono',monospace; color:#1a1a1a; }
+  canvas { display:block; }
+
+  /* ===== OVERLAY BASE ===== */
+  .screen { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; z-index:100; }
+  .screen.active { display:flex; }
+  .overlay-bg { position:absolute; inset:0; background:rgba(245,245,240,0.97); }
+  .screen-content { position:relative; z-index:1; text-align:center; max-width:620px; width:90%; }
+
+  /* ===== MILITARY DECORATIONS ===== */
+  .mil-border { border:2px solid #2a2a2a; padding:40px 36px; position:relative; background:rgba(255,255,255,0.5); }
+  .mil-border::before, .mil-border::after { content:''; position:absolute; width:20px; height:20px; border:2px solid #3a5a3a; }
+  .mil-border::before { top:-1px; left:-1px; border-right:none; border-bottom:none; }
+  .mil-border::after { bottom:-1px; right:-1px; border-left:none; border-top:none; }
+  .corner-bl, .corner-tr { position:absolute; width:20px; height:20px; border:2px solid #3a5a3a; }
+  .corner-tr { top:-1px; right:-1px; border-left:none; border-bottom:none; }
+  .corner-bl { bottom:-1px; left:-1px; border-right:none; border-top:none; }
+
+  h1.title { font-family:'Orbitron',sans-serif; font-size:2.4rem; font-weight:900; letter-spacing:6px; color:#1a1a1a; margin-bottom:6px; text-transform:uppercase; }
+  h2.subtitle { font-family:'Orbitron',sans-serif; font-size:1.1rem; font-weight:400; letter-spacing:10px; color:#3a5a3a; margin-bottom:30px; text-transform:uppercase; }
+  h3.section-title { font-family:'Orbitron',sans-serif; font-size:1.2rem; font-weight:700; letter-spacing:4px; color:#1a1a1a; margin-bottom:20px; }
+
+  /* ===== BUTTONS ===== */
+  .btn { display:block; width:100%; padding:14px 0; margin:10px 0; background:transparent; border:1.5px solid #2a2a2a; color:#1a1a1a; font-family:'Orbitron',sans-serif; font-size:0.85rem; font-weight:700; letter-spacing:4px; text-transform:uppercase; cursor:pointer; transition:all 0.2s; }
+  .btn:hover { background:#3a5a3a; color:#f0f0e8; border-color:#3a5a3a; }
+  .btn-small { width:auto; display:inline-block; padding:10px 28px; margin:6px; font-size:0.75rem; }
+  .btn-active { background:#3a5a3a; color:#f0f0e8; border-color:#3a5a3a; }
+
+  /* ===== SETTINGS ===== */
+  .setting-row { display:flex; align-items:center; justify-content:space-between; margin:14px 0; padding:10px 0; border-bottom:1px solid #ddd; }
+  .setting-label { font-size:0.85rem; letter-spacing:2px; text-transform:uppercase; }
+  .setting-control input[type=range] { width:140px; accent-color:#3a5a3a; }
+  .setting-control input[type=number] { width:70px; padding:4px 8px; border:1px solid #aaa; font-family:'Share Tech Mono',monospace; font-size:0.9rem; text-align:center; background:#fff; }
+  .setting-value { font-size:0.8rem; color:#555; min-width:36px; text-align:right; margin-left:8px; }
+
+  /* ===== GAME CARDS ===== */
+  .game-cards { display:flex; gap:16px; margin:20px 0; }
+  .game-card { flex:1; border:1.5px solid #2a2a2a; padding:20px 16px; cursor:pointer; transition:all 0.2s; text-align:left; }
+  .game-card:hover { background:#3a5a3a; color:#f0f0e8; border-color:#3a5a3a; }
+  .game-card:hover .card-desc { color:#ccc; }
+  .card-num { font-family:'Orbitron',sans-serif; font-size:2rem; font-weight:900; color:#3a5a3a; margin-bottom:6px; }
+  .game-card:hover .card-num { color:#8fbc8f; }
+  .card-title { font-family:'Orbitron',sans-serif; font-size:0.85rem; font-weight:700; letter-spacing:2px; margin-bottom:8px; }
+  .card-desc { font-size:0.75rem; color:#666; line-height:1.5; }
+
+  /* ===== DIFFICULTY ===== */
+  .diff-buttons { display:flex; gap:12px; margin:20px 0; }
+  .diff-btn { flex:1; padding:18px 0; border:1.5px solid #2a2a2a; background:transparent; color:#1a1a1a; font-family:'Orbitron',sans-serif; font-size:0.8rem; font-weight:700; letter-spacing:3px; cursor:pointer; transition:all 0.2s; }
+  .diff-btn:hover { background:#3a5a3a; color:#f0f0e8; border-color:#3a5a3a; }
+
+  /* ===== TIME SELECT ===== */
+  .time-select { margin:16px 0; }
+  .time-select label { font-size:0.8rem; letter-spacing:2px; text-transform:uppercase; }
+  .time-select input { width:70px; margin-left:10px; padding:4px 8px; border:1px solid #aaa; font-family:'Share Tech Mono',monospace; text-align:center; }
+
+  /* ===== HUD ===== */
+  #hud { position:fixed; inset:0; pointer-events:none; z-index:50; display:none; }
+  #hud.active { display:block; }
+  .hud-top { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; padding:16px 24px; }
+  .hud-box { background:rgba(255,255,255,0.85); border:1px solid #2a2a2a; padding:8px 18px; font-family:'Orbitron',sans-serif; }
+  .hud-label { font-size:0.55rem; letter-spacing:3px; color:#888; text-transform:uppercase; }
+  .hud-value { font-size:1.4rem; font-weight:700; color:#1a1a1a; }
+  #crosshair { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none; }
+  #crosshair div { position:absolute; background:#1a1a1a; }
+  #crosshair .ch { width:2px; height:14px; left:50%; transform:translateX(-50%); }
+  #crosshair .cv { width:14px; height:2px; top:50%; transform:translateY(-50%); }
+  #crosshair .ch.t { top:-8px; }
+  #crosshair .ch.b { bottom:-8px; }
+  #crosshair .cv.l { left:-8px; }
+  #crosshair .cv.r { right:-8px; }
+  .hud-hp-bar { position:absolute; padding:2px; border:1px solid #2a2a2a; background:rgba(255,255,255,0.7); width:200px; height:14px; top:50%; left:50%; transform:translate(-50%, 40px); }
+  .hud-hp-fill { height:100%; background:#3a5a3a; transition:width 0.05s; }
+
+  /* ===== RESULTS ===== */
+  .result-grid { text-align:left; margin:16px 0; }
+  .result-row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #ddd; }
+  .result-key { font-size:0.8rem; letter-spacing:2px; text-transform:uppercase; color:#555; }
+  .result-val { font-family:'Orbitron',sans-serif; font-size:1rem; font-weight:700; color:#3a5a3a; }
+
+  /* ===== COUNTDOWN ===== */
+  #countdown { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:110; background:rgba(245,245,240,0.95); }
+  #countdown.active { display:flex; }
+  #countdown span { font-family:'Orbitron',sans-serif; font-size:6rem; font-weight:900; color:#3a5a3a; }
+
+  /* ===== YOUTUBE PLAYER ===== */
+  #yt-container { position:fixed; bottom:-1000px; left:-1000px; width:1px; height:1px; overflow:hidden; z-index:-1; }
+
+  /* ===== HITMARKER ===== */
+  #hitmarker { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none; z-index:55; display:none; }
+  #hitmarker div { position:absolute; background:#ff4444; }
+  #hitmarker .hm { width:2px; height:10px; }
+  #hitmarker .hm1 { transform:translate(-6px,-6px) rotate(45deg); }
+  #hitmarker .hm2 { transform:translate(4px,-6px) rotate(-45deg); }
+  #hitmarker .hm3 { transform:translate(-6px,4px) rotate(-45deg); }
+  #hitmarker .hm4 { transform:translate(4px,4px) rotate(45deg); }
+</style>
+
+<!-- YouTube hidden player -->
+<div id="yt-container"><div id="yt-player"></div></div>
+
+<!-- MENU SCREEN -->
+<div id="menu-screen" class="screen active">
+  <div class="overlay-bg"></div>
+  <div class="screen-content">
+    <div class="mil-border">
+      <div class="corner-tr"></div><div class="corner-bl"></div>
+      <div style="margin-bottom:8px;font-size:0.7rem;letter-spacing:6px;color:#3a5a3a;">★ TACTICAL TRAINING SYSTEM ★</div>
+      <h1 class="title">戰術訓練</h1>
+      <h2 class="subtitle">射擊模擬系統</h2>
+      <div style="width:60px;height:2px;background:#3a5a3a;margin:0 auto 28px;"></div>
+      <button class="btn" onclick="showScreen('game-select')">開始訓練</button>
+      <button class="btn" onclick="showScreen('settings')">系統設定</button>
+      <div style="margin-top:24px;font-size:0.65rem;color:#999;letter-spacing:3px;">OT REHABILITATION SYSTEM v1.0</div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS SCREEN -->
+<div id="settings-screen" class="screen">
+  <div class="overlay-bg"></div>
+  <div class="screen-content">
+    <div class="mil-border">
+      <div class="corner-tr"></div><div class="corner-bl"></div>
+      <h3 class="section-title">系統設定</h3>
+      <div class="setting-row">
+        <span class="setting-label">音樂音量</span>
+        <div class="setting-control">
+          <input type="range" id="set-music-vol" min="0" max="100" value="50" oninput="updateSetting('music')">
+          <span class="setting-value" id="val-music">50</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">音效音量</span>
+        <div class="setting-control">
+          <input type="range" id="set-sfx-vol" min="0" max="100" value="70" oninput="updateSetting('sfx')">
+          <span class="setting-value" id="val-sfx">70</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">滑鼠靈敏度</span>
+        <div class="setting-control">
+          <input type="number" id="set-sens" value="1.0" min="0.1" max="5.0" step="0.1" onchange="updateSetting('sens')">
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">遊戲時間 (秒)</span>
+        <div class="setting-control">
+          <input type="number" id="set-time" value="60" min="15" max="300" step="5" onchange="updateSetting('time')">
+        </div>
+      </div>
+      <button class="btn" onclick="goBackFromSettings()" style="margin-top:20px;">返回</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME SELECT SCREEN -->
+<div id="game-select" class="screen">
+  <div class="overlay-bg"></div>
+  <div class="screen-content">
+    <div class="mil-border">
+      <div class="corner-tr"></div><div class="corner-bl"></div>
+      <h3 class="section-title">選擇訓練模式</h3>
+      <div class="game-cards">
+        <div class="game-card" onclick="selectGame(1)">
+          <div class="card-num">01</div>
+          <div class="card-title">反應點擊</div>
+          <div class="card-desc">目標由小變大後消失，在指定時間內擊中越多目標越好。訓練反應速度與精準度。</div>
+        </div>
+        <div class="game-card" onclick="selectGame(2)">
+          <div class="card-num">02</div>
+          <div class="card-title">追蹤跟槍</div>
+          <div class="card-desc">移動中的目標需持續射擊消滅。訓練追蹤能力與持續專注力。</div>
+        </div>
+      </div>
+      <button class="btn" onclick="showScreen('menu-screen')">返回主選單</button>
+    </div>
+  </div>
+</div>
+
+<!-- DIFFICULTY SCREEN -->
+<div id="difficulty-screen" class="screen">
+  <div class="overlay-bg"></div>
+  <div class="screen-content">
+    <div class="mil-border">
+      <div class="corner-tr"></div><div class="corner-bl"></div>
+      <h3 class="section-title">選擇難度</h3>
+      <div id="diff-game-name" style="font-size:0.8rem;color:#3a5a3a;letter-spacing:3px;margin-bottom:20px;"></div>
+      <div class="diff-buttons">
+        <button class="diff-btn" onclick="selectDifficulty('easy')">簡單</button>
+        <button class="diff-btn" onclick="selectDifficulty('medium')">適中</button>
+        <button class="diff-btn" onclick="selectDifficulty('hard')">困難</button>
+      </div>
+      <button class="btn" onclick="showScreen('game-select')" style="margin-top:12px;">返回</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAUSE SCREEN -->
+<div id="pause-screen" class="screen">
+  <div class="overlay-bg" style="background:rgba(245,245,240,0.92);"></div>
+  <div class="screen-content">
+    <div class="mil-border">
+      <div class="corner-tr"></div><div class="corner-bl"></div>
+      <h3 class="section-title">暫停</h3>
+      <div id="pause-settings" style="display:none;">
+        <div class="setting-row">
+          <span class="setting-label">音樂音量</span>
+          <div class="setting-control">
+            <input type="range" id="p-music-vol" min="0" max="100" value="50" oninput="updatePauseSetting('music')">
+            <span class="setting-value" id="p-val-music">50</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">音效音量</span>
+          <div class="setting-control">
+            <input type="range" id="p-sfx-vol" min="0" max="100" value="70" oninput="updatePauseSetting('sfx')">
+            <span class="setting-value" id="p-val-sfx">70</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">滑鼠靈敏度</span>
+          <div class="setting-control">
+            <input type="number" id="p-sens" value="1.0" min="0.1" max="5.0" step="0.1" onchange="updatePauseSetting('sens')">
+          </div>
+        </div>
+        <button class="btn-small btn" onclick="togglePauseSettings()" style="margin-top:10px;">收起設定</button>
+        <hr style="margin:16px 0;border:none;border-top:1px solid #ddd;">
+      </div>
+      <button class="btn" onclick="resumeGame()">繼續訓練</button>
+      <button class="btn" onclick="togglePauseSettings()" id="pause-settings-btn">調整設定</button>
+      <button class="btn" onclick="restartGame()">重新開始</button>
+      <button class="btn" onclick="quitToMenu()">返回主選單</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS SCREEN -->
+<div id="results-screen" class="screen">
+  <div class="overlay-bg"></div>
+  <div class="screen-content">
+    <div class="mil-border">
+      <div class="corner-tr"></div><div class="corner-bl"></div>
+      <div style="font-size:0.7rem;letter-spacing:5px;color:#3a5a3a;margin-bottom:6px;">★ TRAINING REPORT ★</div>
+      <h3 class="section-title" id="result-title">訓練結果</h3>
+      <div id="result-body" class="result-grid"></div>
+      <div style="display:flex;gap:10px;margin-top:20px;">
+        <button class="btn" style="flex:1;" onclick="restartGame()">再次訓練</button>
+        <button class="btn" style="flex:1;" onclick="quitToMenu()">返回主選單</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- COUNTDOWN -->
+<div id="countdown"><span id="cd-text">3</span></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-box"><div class="hud-label">時間</div><div class="hud-value" id="hud-time">60</div></div>
+    <div class="hud-box"><div class="hud-label">分數</div><div class="hud-value" id="hud-score">0</div></div>
+    <div class="hud-box"><div class="hud-label">命中</div><div class="hud-value" id="hud-hits">0/0</div></div>
+  </div>
+  <div id="crosshair">
+    <div class="ch t"></div><div class="ch b"></div><div class="cv l"></div><div class="cv r"></div>
+  </div>
+  <div class="hud-hp-bar" id="hud-hp" style="display:none;">
+    <div class="hud-hp-fill" id="hud-hp-fill" style="width:100%;"></div>
+  </div>
+</div>
+
+<!-- HITMARKER -->
+<div id="hitmarker">
+  <div class="hm hm1"></div><div class="hm hm2"></div><div class="hm hm3"></div><div class="hm hm4"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===================== GLOBAL STATE =====================
+const CFG = {
+  musicVol: 50, sfxVol: 70, sensitivity: 1.0, gameTime: 60
+};
+let currentGame = 0, currentDiff = 'easy', gameState = 'menu';
+let settingsFrom = 'menu-screen';
+
+// ===================== AUDIO CONTEXT =====================
+let audioCtx = null, shootBuffer = null;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  // Generate shoot sound procedurally
+  const sr = audioCtx.sampleRate;
+  const len = sr * 0.08;
+  shootBuffer = audioCtx.createBuffer(1, len, sr);
+  const d = shootBuffer.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 60) * 0.4;
+  }
+}
+function playShoot() {
+  if (!audioCtx || !shootBuffer) return;
+  const src = audioCtx.createBufferSource();
+  const gain = audioCtx.createGain();
+  gain.gain.value = CFG.sfxVol / 100;
+  src.buffer = shootBuffer;
+  src.connect(gain).connect(audioCtx.destination);
+  src.start();
+}
+
+// ===================== YOUTUBE MUSIC =====================
+let ytPlayer = null, ytReady = false;
+function onYouTubeIframeAPIReady() {
+  ytPlayer = new YT.Player('yt-player', {
+    height:'1', width:'1',
+    videoId:'imvIQ00L5w8',
+    playerVars:{ autoplay:1, loop:1, playlist:'imvIQ00L5w8', controls:0 },
+    events:{ onReady: function(e){ ytReady=true; e.target.setVolume(CFG.musicVol); e.target.playVideo(); }}
+  });
+}
+function setMusicVol(v) { if(ytReady) ytPlayer.setVolume(v); }
+// Load YT API
+(function(){
+  var s=document.createElement('script');
+  s.src='https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+})();
+
+// ===================== SCREEN MANAGEMENT =====================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+  if (id === 'menu-screen' && ytReady) { ytPlayer.playVideo(); }
+}
+function goBackFromSettings() { showScreen(settingsFrom); }
+function updateSetting(type) {
+  if (type==='music') { CFG.musicVol = +document.getElementById('set-music-vol').value; document.getElementById('val-music').textContent=CFG.musicVol; setMusicVol(CFG.musicVol); }
+  if (type==='sfx') { CFG.sfxVol = +document.getElementById('set-sfx-vol').value; document.getElementById('val-sfx').textContent=CFG.sfxVol; }
+  if (type==='sens') { CFG.sensitivity = +document.getElementById('set-sens').value; }
+  if (type==='time') { CFG.gameTime = +document.getElementById('set-time').value; }
+}
+function updatePauseSetting(type) {
+  if (type==='music') { CFG.musicVol=+document.getElementById('p-music-vol').value; document.getElementById('p-val-music').textContent=CFG.musicVol; setMusicVol(CFG.musicVol); document.getElementById('set-music-vol').value=CFG.musicVol; document.getElementById('val-music').textContent=CFG.musicVol; }
+  if (type==='sfx') { CFG.sfxVol=+document.getElementById('p-sfx-vol').value; document.getElementById('p-val-sfx').textContent=CFG.sfxVol; document.getElementById('set-sfx-vol').value=CFG.sfxVol; document.getElementById('val-sfx').textContent=CFG.sfxVol; }
+  if (type==='sens') { CFG.sensitivity=+document.getElementById('p-sens').value; document.getElementById('set-sens').value=CFG.sensitivity; }
+}
+let pauseSettingsOpen = false;
+function togglePauseSettings() {
+  pauseSettingsOpen = !pauseSettingsOpen;
+  document.getElementById('pause-settings').style.display = pauseSettingsOpen ? 'block' : 'none';
+  document.getElementById('pause-settings-btn').style.display = pauseSettingsOpen ? 'none' : 'block';
+  if (pauseSettingsOpen) {
+    document.getElementById('p-music-vol').value = CFG.musicVol;
+    document.getElementById('p-val-music').textContent = CFG.musicVol;
+    document.getElementById('p-sfx-vol').value = CFG.sfxVol;
+    document.getElementById('p-val-sfx').textContent = CFG.sfxVol;
+    document.getElementById('p-sens').value = CFG.sensitivity;
+  }
+}
+function selectGame(g) {
+  currentGame = g;
+  document.getElementById('diff-game-name').textContent = g === 1 ? '模式一：反應點擊' : '模式二：追蹤跟槍';
+  showScreen('difficulty-screen');
+}
+function selectDifficulty(d) {
+  currentDiff = d;
+  startCountdown();
+}
+
+// ===================== THREE.JS SETUP =====================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf0f0e8);
+scene.fog = new THREE.Fog(0xf0f0e8, 15, 35);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.6, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+// Lighting
+const ambLight = new THREE.AmbientLight(0xffffff, 0.6);
+scene.add(ambLight);
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+dirLight.position.set(5, 10, 5);
+scene.add(dirLight);
+
+// Floor grid
+const gridHelper = new THREE.GridHelper(40, 40, 0xcccccc, 0xdddddd);
+scene.add(gridHelper);
+
+// Subtle back wall
+const wallGeo = new THREE.PlaneGeometry(40, 12);
+const wallMat = new THREE.MeshStandardMaterial({ color:0xe8e8e0, side:THREE.DoubleSide });
+const wall = new THREE.Mesh(wallGeo, wallMat);
+wall.position.set(0, 6, -12);
+scene.add(wall);
+
+// ===================== GUN MODEL =====================
+const gunGroup = new THREE.Group();
+// Body
+const bodyGeo = new THREE.BoxGeometry(0.06, 0.08, 0.5);
+const gunMat = new THREE.MeshStandardMaterial({ color:0x2a2a2a, metalness:0.8, roughness:0.3 });
+const gunBody = new THREE.Mesh(bodyGeo, gunMat);
+gunGroup.add(gunBody);
+// Barrel
+const barrelGeo = new THREE.CylinderGeometry(0.015, 0.018, 0.35, 8);
+const barrel = new THREE.Mesh(barrelGeo, gunMat);
+barrel.rotation.x = Math.PI/2;
+barrel.position.set(0, 0.02, -0.4);
+gunGroup.add(barrel);
+// Grip
+const gripGeo = new THREE.BoxGeometry(0.04, 0.12, 0.06);
+const grip = new THREE.Mesh(gripGeo, gunMat);
+grip.position.set(0, -0.09, 0.08);
+grip.rotation.x = 0.2;
+gunGroup.add(grip);
+// Magazine
+const magGeo = new THREE.BoxGeometry(0.035, 0.08, 0.04);
+const mag = new THREE.Mesh(magGeo, new THREE.MeshStandardMaterial({color:0x1a1a1a, metalness:0.6}));
+mag.position.set(0, -0.1, -0.05);
+gunGroup.add(mag);
+
+// Muzzle flash
+const flashGeo = new THREE.SphereGeometry(0.04, 8, 8);
+const flashMat = new THREE.MeshBasicMaterial({ color:0xffaa00, transparent:true, opacity:0 });
+const muzzleFlash = new THREE.Mesh(flashGeo, flashMat);
+muzzleFlash.position.set(0, 0.02, -0.57);
+gunGroup.add(muzzleFlash);
+const flashLight = new THREE.PointLight(0xffaa00, 0, 3);
+flashLight.position.copy(muzzleFlash.position);
+gunGroup.add(flashLight);
+
+gunGroup.position.set(0.32, -0.28, -0.5);
+camera.add(gunGroup);
+scene.add(camera);
+
+// Gun animation state
+let gunRecoil = 0, gunRecoilVel = 0;
+const GUN_REST = new THREE.Vector3(0.32, -0.28, -0.5);
+let flashTimer = 0;
+
+function fireGunEffect() {
+  gunRecoil = 1;
+  gunRecoilVel = 0;
+  flashMat.opacity = 1;
+  flashLight.intensity = 2;
+  flashTimer = 0.06;
+  playShoot();
+}
+
+// ===================== CAMERA CONTROL =====================
+let yaw = 0, pitch = 0;
+const MAX_YAW = Math.PI / 2;
+const MAX_PITCH = Math.PI / 3;
+
+function onMouseMove(e) {
+  if (gameState !== 'playing') return;
+  const mx = e.movementX || 0;
+  const my = e.movementY || 0;
+  yaw -= mx * CFG.sensitivity * 0.002;
+  pitch -= my * CFG.sensitivity * 0.002;
+  yaw = Math.max(-MAX_YAW, Math.min(MAX_YAW, yaw));
+  pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+}
+document.addEventListener('mousemove', onMouseMove);
+
+// Pointer lock
+function requestPointerLock() { renderer.domElement.requestPointerLock(); }
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && gameState === 'playing') {
+    pauseGame();
+  }
+});
+
+// ===================== RAYCASTER =====================
+const raycaster = new THREE.Raycaster();
+raycaster.far = 50;
+
+// ===================== GAME VARIABLES =====================
+let targets = [];
+let gameTimer = 0, score = 0, totalShots = 0, totalHits = 0, totalTargetsSpawned = 0, totalKills = 0;
+let spawnTimer = 0, difficultyTimer = 0;
+let isMouseDown = false;
+let fireRate = 0.1, fireTimer = 0;
+let g2TargetHP = 0, g2TargetMaxHP = 100;
+let reactionTimes = [];
+let lastSpawnTime = 0;
+let hitmarkerTimer = 0;
+
+// Difficulty configs
+const DIFF = {
+  1: { // Reaction Click
+    easy:   { ballLife:15,   spawnInterval:3.0, spawnAccel:0.015, minInterval:1.2 },
+    medium: { ballLife:10,   spawnInterval:2.2, spawnAccel:0.02,  minInterval:0.8 },
+    hard:   { ballLife:7,    spawnInterval:1.5, spawnAccel:0.03,  minInterval:0.5 }
+  },
+  2: { // Tracking
+    easy:   { speed:1.2, hp:100 },
+    medium: { speed:2.5, hp:100 },
+    hard:   { speed:4.0, hp:100 }
+  }
+};
+
+// ===================== TARGET MANAGEMENT =====================
+const targetMat = new THREE.MeshStandardMaterial({ color:0x3a8a3a, emissive:0x1a4a1a, emissiveIntensity:0.2 });
+
+function clearTargets() {
+  targets.forEach(t => scene.remove(t.mesh));
+  targets = [];
+}
+
+function spawnBall() {
+  const dc = DIFF[1][currentDiff];
+  const r = 0.25 + Math.random()*0.2;
+  const geo = new THREE.SphereGeometry(r, 16, 16);
+  const mesh = new THREE.Mesh(geo, targetMat.clone());
+  // Spawn in front hemisphere, not too deep
+  const angle = (Math.random() - 0.5) * Math.PI * 0.7;
+  const dist = 4 + Math.random() * 5;
+  mesh.position.set(Math.sin(angle)*dist, 0.8 + Math.random()*2.5, -Math.cos(angle)*dist);
+  mesh.scale.set(0.01, 0.01, 0.01);
+  scene.add(mesh);
+  targets.push({ mesh, type:'ball', age:0, maxAge:dc.ballLife, maxScale:1, radius:r, spawnTime:performance.now()/1000 });
+  totalTargetsSpawned++;
+}
+
+function spawnCylinder() {
+  const dc = DIFF[2][currentDiff];
+  const geo = new THREE.CylinderGeometry(0.35, 0.35, 1.8, 12);
+  const mesh = new THREE.Mesh(geo, targetMat.clone());
+  const angle = (Math.random() - 0.5) * Math.PI * 0.5;
+  const dist = 5 + Math.random() * 3;
+  mesh.position.set(Math.sin(angle)*dist, 1.2, -Math.cos(angle)*dist);
+  scene.add(mesh);
+  g2TargetHP = dc.hp;
+  g2TargetMaxHP = dc.hp;
+  targets.push({ mesh, type:'cylinder', angle, dist, speed:dc.speed, dir:Math.random()>0.5?1:-1 });
+  totalTargetsSpawned++;
+  document.getElementById('hud-hp').style.display = 'block';
+  updateHPBar();
+}
+
+function updateHPBar() {
+  const pct = Math.max(0, g2TargetHP / g2TargetMaxHP * 100);
+  document.getElementById('hud-hp-fill').style.width = pct + '%';
+}
+
+// ===================== SHOOTING =====================
+function shoot() {
+  if (gameState !== 'playing') return;
+  initAudio();
+  fireGunEffect();
+  totalShots++;
+  raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+  const meshes = targets.map(t=>t.mesh);
+  const hits = raycaster.intersectObjects(meshes);
+  if (hits.length > 0) {
+    const hitMesh = hits[0].object;
+    const tIdx = targets.findIndex(t => t.mesh === hitMesh);
+    if (tIdx >= 0) {
+      totalHits++;
+      showHitmarker();
+      if (currentGame === 1) {
+        const t = targets[tIdx];
+        const rt = performance.now()/1000 - t.spawnTime;
+        reactionTimes.push(rt);
+        score += 100;
+        scene.remove(t.mesh);
+        targets.splice(tIdx, 1);
+      } else {
+        g2TargetHP -= 8;
+        updateHPBar();
+        // Flash target
+        const t = targets[tIdx];
+        if(t && t.mesh.material) { t.mesh.material.emissive.setHex(0xffff00); setTimeout(()=>{ if(t.mesh.material) t.mesh.material.emissive.setHex(0x1a4a1a); },40); }
+        if (g2TargetHP <= 0) {
+          score += 100;
+          totalKills++;
+          scene.remove(targets[tIdx].mesh);
+          targets.splice(tIdx, 1);
+          document.getElementById('hud-hp').style.display='none';
+          setTimeout(()=>{ if(gameState==='playing') spawnCylinder(); }, 400);
+        }
+      }
+    }
+  }
+  updateHUD();
+}
+
+function showHitmarker() {
+  const el = document.getElementById('hitmarker');
+  el.style.display = 'block';
+  hitmarkerTimer = 0.12;
+}
+
+document.addEventListener('mousedown', (e)=>{
+  if(e.button===0){
+    isMouseDown=true;
+    if(gameState==='playing' && currentGame===1) shoot();
+    if(gameState==='playing' && currentGame===2 && fireTimer<=0){ shoot(); fireTimer=fireRate; }
+  }
+});
+document.addEventListener('mouseup', (e)=>{ if(e.button===0) isMouseDown=false; });
+
+// ===================== GAME FLOW =====================
+function startCountdown() {
+  showScreen('_none_');
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const cd = document.getElementById('countdown');
+  cd.classList.add('active');
+  let count = 3;
+  document.getElementById('cd-text').textContent = count;
+  if(ytReady) ytPlayer.pauseVideo();
+  const iv = setInterval(()=>{
+    count--;
+    if(count > 0) { document.getElementById('cd-text').textContent = count; }
+    else if(count === 0) { document.getElementById('cd-text').textContent = 'GO'; }
+    else { clearInterval(iv); cd.classList.remove('active'); startGame(); }
+  }, 800);
+}
+
+function startGame() {
+  initAudio();
+  gameState = 'playing';
+  yaw = 0; pitch = 0;
+  camera.rotation.set(0,0,0);
+  clearTargets();
+  score = 0; totalShots = 0; totalHits = 0; totalTargetsSpawned = 0; totalKills = 0;
+  spawnTimer = 0; difficultyTimer = 0; gameTimer = CFG.gameTime;
+  reactionTimes = [];
+  fireTimer = 0;
+  g2TargetHP = 0;
+  document.getElementById('hud').classList.add('active');
+  document.getElementById('hud-hp').style.display = 'none';
+  pauseSettingsOpen = false;
+  document.getElementById('pause-settings').style.display = 'none';
+  document.getElementById('pause-settings-btn').style.display = 'block';
+  updateHUD();
+  requestPointerLock();
+  if (currentGame === 1) spawnBall();
+  if (currentGame === 2) spawnCylinder();
+}
+
+function pauseGame() {
+  if (gameState !== 'playing') return;
+  gameState = 'paused';
+  showScreen('pause-screen');
+  if(document.pointerLockElement) document.exitPointerLock();
+}
+
+function resumeGame() {
+  showScreen('_none_');
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  gameState = 'playing';
+  requestPointerLock();
+}
+
+function restartGame() {
+  showScreen('_none_');
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  clearTargets();
+  document.getElementById('hud').classList.remove('active');
+  startCountdown();
+}
+
+function quitToMenu() {
+  gameState = 'menu';
+  clearTargets();
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('hud-hp').style.display='none';
+  if(document.pointerLockElement) document.exitPointerLock();
+  showScreen('menu-screen');
+}
+
+function endGame() {
+  gameState = 'ended';
+  document.getElementById('hud').classList.remove('active');
+  document.getElementById('hud-hp').style.display='none';
+  if(document.pointerLockElement) document.exitPointerLock();
+  clearTargets();
+  showResults();
+}
+
+function showResults() {
+  const acc = totalShots > 0 ? (totalHits/totalShots*100).toFixed(1) : '0.0';
+  const diffLabel = {easy:'簡單',medium:'適中',hard:'困難'}[currentDiff];
+  const gameName = currentGame===1?'反應點擊':'追蹤跟槍';
+  document.getElementById('result-title').textContent = gameName + ' — 訓練報告';
+  let html = '';
+  html += rRow('訓練模式', gameName);
+  html += rRow('難度', diffLabel);
+  html += rRow('訓練時間', CFG.gameTime + ' 秒');
+  html += rRow('總分', score);
+  html += rRow('命中次數', totalHits);
+  html += rRow('射擊次數', totalShots);
+  html += rRow('命中率', acc + '%');
+  if (currentGame === 1) {
+    html += rRow('擊中目標數', totalHits + ' / ' + totalTargetsSpawned);
+    if (reactionTimes.length > 0) {
+      const avg = (reactionTimes.reduce((a,b)=>a+b,0)/reactionTimes.length).toFixed(2);
+      const best = Math.min(...reactionTimes).toFixed(2);
+      html += rRow('平均反應時間', avg + ' 秒');
+      html += rRow('最快反應時間', best + ' 秒');
+    }
+  }
+  if (currentGame === 2) {
+    html += rRow('擊殺數', totalKills);
+    if (totalKills > 0) {
+      const avgKill = (CFG.gameTime / totalKills).toFixed(1);
+      html += rRow('平均擊殺時間', avgKill + ' 秒/個');
+    }
+  }
+  document.getElementById('result-body').innerHTML = html;
+  showScreen('results-screen');
+}
+function rRow(k,v) { return '<div class="result-row"><span class="result-key">'+k+'</span><span class="result-val">'+v+'</span></div>'; }
+
+function updateHUD() {
+  document.getElementById('hud-time').textContent = Math.ceil(gameTimer);
+  document.getElementById('hud-score').textContent = score;
+  document.getElementById('hud-hits').textContent = totalHits + '/' + totalShots;
+}
+
+// ESC handler
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (gameState === 'playing') { e.preventDefault(); pauseGame(); }
+  }
+});
+// Click to interact on menu
+renderer.domElement.addEventListener('click', () => {
+  if(gameState==='playing' && !document.pointerLockElement) requestPointerLock();
+});
+
+// ===================== GAME LOOP =====================
+let lastTime = performance.now();
+let spawnIntervalCurrent = 3.0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  // Gun recoil animation
+  if (gunRecoil > 0) {
+    gunGroup.position.z = GUN_REST.z + gunRecoil * 0.04;
+    gunGroup.position.y = GUN_REST.y + gunRecoil * 0.02;
+    gunGroup.rotation.x = -gunRecoil * 0.06;
+    gunRecoil *= 0.85;
+    if (gunRecoil < 0.01) { gunRecoil=0; gunGroup.position.copy(GUN_REST); gunGroup.rotation.x=0; }
+  }
+  // Flash
+  if (flashTimer > 0) { flashTimer -= dt; } else { flashMat.opacity=0; flashLight.intensity=0; }
+  // Hitmarker
+  if (hitmarkerTimer > 0) { hitmarkerTimer -= dt; } else { document.getElementById('hitmarker').style.display='none'; }
+
+  if (gameState !== 'playing') { renderer.render(scene, camera); return; }
+
+  gameTimer -= dt;
+  if (gameTimer <= 0) { gameTimer=0; endGame(); return; }
+
+  // Auto fire for game 2
+  if (currentGame === 2 && isMouseDown) {
+    fireTimer -= dt;
+    if (fireTimer <= 0) { shoot(); fireTimer = fireRate; }
+  }
+
+  // Game 1 logic
+  if (currentGame === 1) {
+    const dc = DIFF[1][currentDiff];
+    spawnTimer -= dt;
+    difficultyTimer += dt;
+    // Accelerate spawn rate
+    spawnIntervalCurrent = Math.max(dc.minInterval, dc.spawnInterval - difficultyTimer * dc.spawnAccel);
+    if (spawnTimer <= 0) { spawnBall(); spawnTimer = spawnIntervalCurrent; }
+    // Update ball sizes
+    for (let i = targets.length-1; i >= 0; i--) {
+      const t = targets[i];
+      t.age += dt;
+      const progress = t.age / t.maxAge;
+      if (progress >= 1) { scene.remove(t.mesh); targets.splice(i,1); continue; }
+      // Grow from 0 to 1 over lifetime
+      const s = Math.sin(progress * Math.PI) * t.maxScale;
+      t.mesh.scale.set(s, s, s);
+    }
+  }
+
+  // Game 2 logic
+  if (currentGame === 2) {
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      if (t.type !== 'cylinder') continue;
+      t.angle += t.speed * t.dir * dt * 0.3;
+      // Bounce at limits
+      if (t.angle > Math.PI * 0.4) { t.angle = Math.PI * 0.4; t.dir = -1; }
+      if (t.angle < -Math.PI * 0.4) { t.angle = -Math.PI * 0.4; t.dir = 1; }
+      t.mesh.position.x = Math.sin(t.angle) * t.dist;
+      t.mesh.position.z = -Math.cos(t.angle) * t.dist;
+    }
+  }
+
+  updateHUD();
+  renderer.render(scene, camera);
+}
+animate();
+
+// ===================== RESIZE =====================
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Settings screen source tracking
+const origShowScreen = showScreen;
+window.showScreen = function(id) {
+  if(id==='settings') { settingsFrom = document.querySelector('.screen.active')?.id || 'menu-screen'; }
+  origShowScreen(id);
+};
+</script>
