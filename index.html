@@ -37,7 +37,7 @@
   .setting-value { font-size:0.8rem; color:#555; min-width:36px; text-align:right; margin-left:8px; }
 
   /* ===== GAME CARDS ===== */
-  .game-cards { display:flex; gap:16px; margin:20px 0; }
+  .game-cards { display:flex; flex-wrap:wrap; gap:16px; margin:20px 0; }
   .game-card { flex:1; border:1.5px solid #2a2a2a; padding:20px 16px; cursor:pointer; transition:all 0.2s; text-align:left; }
   .game-card:hover { background:#3a5a3a; color:#f0f0e8; border-color:#3a5a3a; }
   .game-card:hover .card-desc { color:#ccc; }
@@ -91,6 +91,16 @@
   .music-selector select { display:block; width:100%; padding:11px 14px; background:#fff; border:1.5px solid #2a2a2a; color:#1a1a1a; font-family:'Share Tech Mono',monospace; font-size:0.82rem; letter-spacing:1px; cursor:pointer; outline:none; transition:all 0.2s; }
   .music-selector select:hover, .music-selector select:focus { border-color:#3a5a3a; background:#f8f8f4; }
 
+  /* ===== HISTORY ===== */
+  .history-scroll { max-height:340px; overflow-y:auto; margin:12px 0; }
+  .history-table { width:100%; border-collapse:collapse; font-size:0.72rem; }
+  .history-table th { background:#3a5a3a; color:#f0f0e8; padding:8px 6px; letter-spacing:1px; text-transform:uppercase; font-family:'Orbitron',sans-serif; font-size:0.6rem; position:sticky; top:0; }
+  .history-table td { padding:7px 6px; border-bottom:1px solid #ddd; text-align:center; }
+  .history-table tr:hover td { background:#f0f0e8; }
+  .history-filters { display:flex; gap:8px; justify-content:center; margin-bottom:12px; }
+  .filter-btn { padding:6px 14px; border:1px solid #2a2a2a; background:transparent; font-family:'Share Tech Mono',monospace; font-size:0.72rem; cursor:pointer; transition:all 0.2s; }
+  .filter-btn:hover,.filter-btn.active { background:#3a5a3a; color:#f0f0e8; border-color:#3a5a3a; }
+
   /* ===== HITMARKER ===== */
   #hitmarker { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none; z-index:55; display:none; }
   #hitmarker div { position:absolute; background:#ff4444; }
@@ -124,7 +134,28 @@
       </div>
       <button class="btn" onclick="showScreen('game-select')">開始訓練</button>
       <button class="btn" onclick="showScreen('settings-screen')">系統設定</button>
+      <button class="btn" onclick="showHistory()">歷史紀錄</button>
       <div style="margin-top:24px;font-size:0.65rem;color:#999;letter-spacing:3px;">OT REHABILITATION SYSTEM v1.0</div>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORY SCREEN -->
+<div id="history-screen" class="screen">
+  <div class="overlay-bg"></div>
+  <div class="screen-content">
+    <div class="mil-border">
+      <div class="corner-tr"></div><div class="corner-bl"></div>
+      <h3 class="section-title">歷史紀錄</h3>
+      <div class="history-filters">
+        <button class="filter-btn active" onclick="filterHistory('all')">全部</button>
+        <button class="filter-btn" onclick="filterHistory(1)">反應點擊</button>
+        <button class="filter-btn" onclick="filterHistory(2)">追蹤跟槍</button>
+        <button class="filter-btn" onclick="filterHistory(3)">拋射攔截</button>
+      </div>
+      <div class="history-scroll"><div id="history-body">尚無訓練紀錄</div></div>
+      <button class="btn" onclick="clearHistory()" style="margin-top:10px;">清除紀錄</button>
+      <button class="btn" onclick="showScreen('menu-screen')">返回</button>
     </div>
   </div>
 </div>
@@ -184,6 +215,11 @@
           <div class="card-num">02</div>
           <div class="card-title">追蹤跟槍</div>
           <div class="card-desc">移動中的目標需持續射擊消滅。訓練追蹤能力與持續專注力。</div>
+        </div>
+        <div class="game-card" onclick="selectGame(3)">
+          <div class="card-num">03</div>
+          <div class="card-title">拋射攔截</div>
+          <div class="card-desc">球從牆後拋出，在落地前射擊攔截。訓練預判能力與空間追蹤。</div>
         </div>
       </div>
       <button class="btn" onclick="showScreen('menu-screen')">返回主選單</button>
@@ -384,7 +420,8 @@ function togglePauseSettings() {
 }
 function selectGame(g) {
   currentGame = g;
-  document.getElementById('diff-game-name').textContent = g === 1 ? '模式一：反應點擊' : '模式二：追蹤跟槍';
+  const names = {1:'模式一：反應點擊',2:'模式二：追蹤跟槍',3:'模式三：拋射攔截'};
+  document.getElementById('diff-game-name').textContent = names[g]||'';
   showScreen('difficulty-screen');
 }
 function selectDifficulty(d) {
@@ -413,16 +450,67 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
 dirLight.position.set(5, 10, 5);
 scene.add(dirLight);
 
-// Floor grid
-const gridHelper = new THREE.GridHelper(40, 40, 0xcccccc, 0xdddddd);
+// === PIXEL TEXTURE HELPER ===
+function pixTex(w,h,fn){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d');fn(x,w,h);
+  const t=new THREE.CanvasTexture(c);
+  t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+}
+// Ground texture
+const groundTex = pixTex(16,16,(ctx,w,h)=>{
+  const cols=['#8B7355','#7A6B4E','#6B5B3A','#5C4E33','#4A5A3A','#5B6B44'];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)];ctx.fillRect(x,y,1,1);}
+});
+groundTex.repeat.set(20,20);
+const groundGeo = new THREE.PlaneGeometry(40,40);
+const groundMat = new THREE.MeshStandardMaterial({map:groundTex});
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2; ground.position.y=0;
+scene.add(ground);
+// Grid overlay
+const gridHelper = new THREE.GridHelper(40, 40, 0x5a5a4a, 0x6a6a5a);
+gridHelper.position.y=0.01;
 scene.add(gridHelper);
 
-// Subtle back wall
+const wallTex = pixTex(16,16,(ctx,w,h)=>{
+  ctx.fillStyle='#8a8a7a';ctx.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=4)for(let x=0;x<w;x+=8){
+    const ox=(y%8===0)?0:4;
+    ctx.fillStyle=['#7a7a6a','#6a6a5a','#9a9a8a'][Math.floor(Math.random()*3)];
+    ctx.fillRect(x+ox,y,7,3);
+    ctx.fillStyle='#5a5a4a';ctx.fillRect(x+ox,y+3,8,1);
+  }
+});
+wallTex.repeat.set(6,2);
 const wallGeo = new THREE.PlaneGeometry(40, 12);
-const wallMat = new THREE.MeshStandardMaterial({ color:0xe8e8e0, side:THREE.DoubleSide });
+const wallMat = new THREE.MeshStandardMaterial({ map:wallTex, side:THREE.DoubleSide });
 const wall = new THREE.Mesh(wallGeo, wallMat);
 wall.position.set(0, 6, -12);
 scene.add(wall);
+
+// Scene objects - Crates
+const crateTex = pixTex(16,16,(ctx,w,h)=>{
+  ctx.fillStyle='#8B6914';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#6B4E0A';ctx.fillRect(0,0,w,1);ctx.fillRect(0,h-1,w,1);
+  ctx.fillRect(0,0,1,h);ctx.fillRect(w-1,0,1,h);
+  ctx.fillRect(0,7,w,2);ctx.fillRect(7,0,2,h);
+});
+const crateMat = new THREE.MeshStandardMaterial({map:crateTex});
+const cratePositions = [[-6,0.4,-8],[6,0.4,-7],[-5,0.4,-6],[5.5,0.4,-9],[-6,1.2,-8]];
+cratePositions.forEach(p=>{
+  const c=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.8,0.8),crateMat);
+  c.position.set(p[0],p[1],p[2]);
+  c.rotation.y=Math.random()*0.5;
+  scene.add(c);
+});
+// Sandbags
+const sbMat = new THREE.MeshStandardMaterial({color:0xBBAA77});
+[[-8,0.3,-5],[8,0.3,-5],[-8,0.3,-4.5],[8,0.3,-4.5],[-8,0.9,-5],[8,0.9,-5]].forEach(p=>{
+  const sb=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.5,0.6),sbMat);
+  sb.position.set(p[0],p[1],p[2]);scene.add(sb);
+});
 
 // ===================== GUN MODEL =====================
 const gunGroup = new THREE.Group();
@@ -518,18 +606,27 @@ let g2TargetHP = 0, g2TargetMaxHP = 100;
 let reactionTimes = [];
 let lastSpawnTime = 0;
 let hitmarkerTimer = 0;
+let currentStreak = 0, bestStreak = 0;
+let ballsMissed = 0, ballsIntercepted = 0;
+let g3SpawnTimer = 0;
+let killTimes = [], lastKillTime = 0;
 
 // Difficulty configs
 const DIFF = {
-  1: { // Reaction Click
-    easy:   { ballLife:15,   spawnInterval:3.0, spawnAccel:0.015, minInterval:1.2 },
-    medium: { ballLife:10,   spawnInterval:2.2, spawnAccel:0.02,  minInterval:0.8 },
-    hard:   { ballLife:7,    spawnInterval:1.5, spawnAccel:0.03,  minInterval:0.5 }
+  1: { // Reaction Click - EASIER
+    easy:   { ballLife:25, spawnInterval:4.0, spawnAccel:0.008, minInterval:2.5 },
+    medium: { ballLife:18, spawnInterval:3.0, spawnAccel:0.012, minInterval:1.8 },
+    hard:   { ballLife:12, spawnInterval:2.2, spawnAccel:0.018, minInterval:1.2 }
   },
-  2: { // Tracking
-    easy:   { speed:1.2, hp:100 },
-    medium: { speed:2.5, hp:100 },
-    hard:   { speed:4.0, hp:100 }
+  2: { // Tracking - EASIER
+    easy:   { speed:0.6, hp:60,  dmg:12 },
+    medium: { speed:1.2, hp:80,  dmg:10 },
+    hard:   { speed:2.0, hp:100, dmg:8 }
+  },
+  3: { // Ball Toss
+    easy:   { airTime:15, spawnInterval:5.0, maxBalls:2 },
+    medium: { airTime:8,  spawnInterval:3.0, maxBalls:3 },
+    hard:   { airTime:4,  spawnInterval:2.0, maxBalls:5 }
   }
 };
 
@@ -577,6 +674,27 @@ function updateHPBar() {
   document.getElementById('hud-hp-fill').style.width = pct + '%';
 }
 
+// Game 3: Toss Ball
+const tossMat = new THREE.MeshStandardMaterial({color:0xcc6633, emissive:0x441100, emissiveIntensity:0.3});
+function spawnTossBall() {
+  const dc = DIFF[3][currentDiff];
+  if (targets.filter(t=>t.type==='toss').length >= dc.maxBalls) return;
+  const T = dc.airTime;
+  const H = 4.5;
+  const grav = 8*H/(T*T);
+  const vy = grav*T/2;
+  const sx = (Math.random()-0.5)*8;
+  const r = 0.3+Math.random()*0.15;
+  const geo = new THREE.SphereGeometry(r,12,12);
+  const mesh = new THREE.Mesh(geo, tossMat.clone());
+  mesh.position.set(sx, 0.2, -10);
+  scene.add(mesh);
+  const vz = 8/T;
+  const vx = (Math.random()-0.5)*0.6;
+  targets.push({mesh, type:'toss', vy, vx, vz, grav, age:0, r, spawnTime:performance.now()/1000});
+  totalTargetsSpawned++;
+}
+
 // ===================== SHOOTING =====================
 function shoot() {
   if (gameState !== 'playing') return;
@@ -592,6 +710,8 @@ function shoot() {
     if (tIdx >= 0) {
       totalHits++;
       showHitmarker();
+      currentStreak++;
+      if(currentStreak>bestStreak) bestStreak=currentStreak;
       if (currentGame === 1) {
         const t = targets[tIdx];
         const rt = performance.now()/1000 - t.spawnTime;
@@ -599,22 +719,35 @@ function shoot() {
         score += 100;
         scene.remove(t.mesh);
         targets.splice(tIdx, 1);
-      } else {
-        g2TargetHP -= 8;
+      } else if (currentGame === 2) {
+        const dc = DIFF[2][currentDiff];
+        g2TargetHP -= dc.dmg;
         updateHPBar();
-        // Flash target
         const t = targets[tIdx];
         if(t && t.mesh.material) { t.mesh.material.emissive.setHex(0xffff00); setTimeout(()=>{ if(t.mesh.material) t.mesh.material.emissive.setHex(0x1a4a1a); },40); }
         if (g2TargetHP <= 0) {
           score += 100;
           totalKills++;
+          const kt = performance.now()/1000 - lastKillTime;
+          if(lastKillTime>0) killTimes.push(kt);
+          lastKillTime = performance.now()/1000;
           scene.remove(targets[tIdx].mesh);
           targets.splice(tIdx, 1);
           document.getElementById('hud-hp').style.display='none';
           setTimeout(()=>{ if(gameState==='playing') spawnCylinder(); }, 400);
         }
+      } else if (currentGame === 3) {
+        const t = targets[tIdx];
+        const rt = performance.now()/1000 - t.spawnTime;
+        reactionTimes.push(rt);
+        score += 100;
+        ballsIntercepted++;
+        scene.remove(t.mesh);
+        targets.splice(tIdx, 1);
       }
     }
+  } else {
+    currentStreak = 0;
   }
   updateHUD();
 }
@@ -630,6 +763,7 @@ document.addEventListener('mousedown', (e)=>{
     isMouseDown=true;
     if(gameState==='playing' && currentGame===1) shoot();
     if(gameState==='playing' && currentGame===2 && fireTimer<=0){ shoot(); fireTimer=fireRate; }
+    if(gameState==='playing' && currentGame===3) shoot();
   }
 });
 document.addEventListener('mouseup', (e)=>{ if(e.button===0) isMouseDown=false; });
@@ -662,6 +796,10 @@ function startGame() {
   reactionTimes = [];
   fireTimer = 0;
   g2TargetHP = 0;
+  currentStreak = 0; bestStreak = 0;
+  ballsMissed = 0; ballsIntercepted = 0;
+  g3SpawnTimer = 0;
+  killTimes = []; lastKillTime = 0;
   document.getElementById('hud').classList.add('active');
   document.getElementById('hud-hp').style.display = 'none';
   pauseSettingsOpen = false;
@@ -671,6 +809,7 @@ function startGame() {
   requestPointerLock();
   if (currentGame === 1) spawnBall();
   if (currentGame === 2) spawnCylinder();
+  if (currentGame === 3) { spawnTossBall(); g3SpawnTimer = DIFF[3][currentDiff].spawnInterval; }
 }
 
 function pauseGame() {
@@ -716,7 +855,8 @@ function endGame() {
 function showResults() {
   const acc = totalShots > 0 ? (totalHits/totalShots*100).toFixed(1) : '0.0';
   const diffLabel = {easy:'簡單',medium:'適中',hard:'困難'}[currentDiff];
-  const gameName = currentGame===1?'反應點擊':'追蹤跟槍';
+  const gameNames = {1:'反應點擊',2:'追蹤跟槍',3:'拋射攔截'};
+  const gameName = gameNames[currentGame];
   document.getElementById('result-title').textContent = gameName + ' — 訓練報告';
   let html = '';
   html += rRow('訓練模式', gameName);
@@ -726,23 +866,53 @@ function showResults() {
   html += rRow('命中次數', totalHits);
   html += rRow('射擊次數', totalShots);
   html += rRow('命中率', acc + '%');
+  html += rRow('最佳連續命中', bestStreak + ' 次');
+  let sessionData = {game:currentGame, gameName, difficulty:currentDiff, diffLabel, duration:CFG.gameTime, score, totalShots, totalHits, accuracy:+acc, bestStreak};
   if (currentGame === 1) {
     html += rRow('擊中目標數', totalHits + ' / ' + totalTargetsSpawned);
     if (reactionTimes.length > 0) {
       const avg = (reactionTimes.reduce((a,b)=>a+b,0)/reactionTimes.length).toFixed(2);
       const best = Math.min(...reactionTimes).toFixed(2);
+      const worst = Math.max(...reactionTimes).toFixed(2);
       html += rRow('平均反應時間', avg + ' 秒');
       html += rRow('最快反應時間', best + ' 秒');
+      html += rRow('最慢反應時間', worst + ' 秒');
+      sessionData.avgReaction=+avg; sessionData.bestReaction=+best; sessionData.worstReaction=+worst;
     }
+    sessionData.targetsHit=totalHits; sessionData.targetsSpawned=totalTargetsSpawned;
   }
   if (currentGame === 2) {
     html += rRow('擊殺數', totalKills);
     if (totalKills > 0) {
       const avgKill = (CFG.gameTime / totalKills).toFixed(1);
       html += rRow('平均擊殺時間', avgKill + ' 秒/個');
+      sessionData.avgKillTime=+avgKill;
     }
+    if (killTimes.length > 0) {
+      const bestKT = Math.min(...killTimes).toFixed(1);
+      html += rRow('最快擊殺時間', bestKT + ' 秒');
+      sessionData.bestKillTime=+bestKT;
+    }
+    const dps = totalShots>0 ? (totalHits * (DIFF[2][currentDiff].dmg) / CFG.gameTime).toFixed(1) : '0';
+    html += rRow('DPS (每秒傷害)', dps);
+    sessionData.kills=totalKills; sessionData.dps=+dps;
+  }
+  if (currentGame === 3) {
+    html += rRow('攔截數', ballsIntercepted);
+    html += rRow('漏接數', ballsMissed);
+    const iRate = totalTargetsSpawned>0 ? (ballsIntercepted/totalTargetsSpawned*100).toFixed(1) : '0.0';
+    html += rRow('攔截率', iRate + '%');
+    if (reactionTimes.length > 0) {
+      const avg = (reactionTimes.reduce((a,b)=>a+b,0)/reactionTimes.length).toFixed(2);
+      const best = Math.min(...reactionTimes).toFixed(2);
+      html += rRow('平均反應時間', avg + ' 秒');
+      html += rRow('最快反應時間', best + ' 秒');
+      sessionData.avgReaction=+avg; sessionData.bestReaction=+best;
+    }
+    sessionData.intercepted=ballsIntercepted; sessionData.missed=ballsMissed; sessionData.interceptRate=+iRate;
   }
   document.getElementById('result-body').innerHTML = html;
+  saveSession(sessionData);
   showScreen('results-screen');
 }
 function rRow(k,v) { return '<div class="result-row"><span class="result-key">'+k+'</span><span class="result-val">'+v+'</span></div>'; }
@@ -824,11 +994,32 @@ function animate() {
       const t = targets[i];
       if (t.type !== 'cylinder') continue;
       t.angle += t.speed * t.dir * dt * 0.3;
-      // Bounce at limits
       if (t.angle > Math.PI * 0.4) { t.angle = Math.PI * 0.4; t.dir = -1; }
       if (t.angle < -Math.PI * 0.4) { t.angle = -Math.PI * 0.4; t.dir = 1; }
       t.mesh.position.x = Math.sin(t.angle) * t.dist;
       t.mesh.position.z = -Math.cos(t.angle) * t.dist;
+    }
+  }
+
+  // Game 3 logic - Ball Toss physics
+  if (currentGame === 3) {
+    const dc = DIFF[3][currentDiff];
+    g3SpawnTimer -= dt;
+    if (g3SpawnTimer <= 0) { spawnTossBall(); g3SpawnTimer = dc.spawnInterval; }
+    for (let i = targets.length-1; i >= 0; i--) {
+      const t = targets[i];
+      if (t.type !== 'toss') continue;
+      t.age += dt;
+      t.mesh.position.y = 0.2 + t.vy * t.age - 0.5 * t.grav * t.age * t.age;
+      t.mesh.position.z = -10 + t.vz * t.age;
+      t.mesh.position.x += t.vx * dt;
+      t.mesh.rotation.x += dt * 2;
+      t.mesh.rotation.z += dt * 1.5;
+      if (t.mesh.position.y < -0.5) {
+        ballsMissed++;
+        scene.remove(t.mesh);
+        targets.splice(i, 1);
+      }
     }
   }
 
@@ -844,10 +1035,65 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Settings screen source tracking
 const origShowScreen = showScreen;
 window.showScreen = function(id) {
   if(id==='settings-screen') { settingsFrom = document.querySelector('.screen.active')?.id || 'menu-screen'; }
   origShowScreen(id);
 };
+
+// ===================== DATA TRACKING =====================
+const SESSION_KEY = 'fps_training_history';
+function saveSession(data) {
+  const history = JSON.parse(localStorage.getItem(SESSION_KEY) || '[]');
+  history.push({ timestamp: Date.now(), date: new Date().toLocaleString('zh-TW'), ...data });
+  localStorage.setItem(SESSION_KEY, JSON.stringify(history));
+}
+function getHistory() { return JSON.parse(localStorage.getItem(SESSION_KEY) || '[]'); }
+
+function showHistory() {
+  renderHistory('all');
+  showScreen('history-screen');
+}
+let currentFilter = 'all';
+function filterHistory(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderHistory(f);
+}
+function renderHistory(filter) {
+  const history = getHistory();
+  const filtered = filter === 'all' ? history : history.filter(h => h.game === filter);
+  if (filtered.length === 0) {
+    document.getElementById('history-body').innerHTML = '<div style="padding:20px;color:#888;">尚無訓練紀錄</div>';
+    return;
+  }
+  let html = '<table class="history-table"><thead><tr>';
+  html += '<th>日期</th><th>模式</th><th>難度</th><th>分數</th><th>命中率</th><th>連續命中</th><th>專屬數據</th>';
+  html += '</tr></thead><tbody>';
+  for (let i = filtered.length - 1; i >= 0; i--) {
+    const s = filtered[i];
+    let special = '';
+    if (s.game === 1) special = s.avgReaction ? '反應:'+s.avgReaction+'s' : '';
+    else if (s.game === 2) special = s.kills != null ? '擊殺:'+s.kills : '';
+    else if (s.game === 3) special = s.interceptRate != null ? '攔截:'+s.interceptRate+'%' : '';
+    html += '<tr>';
+    html += '<td>'+s.date+'</td>';
+    html += '<td>'+s.gameName+'</td>';
+    html += '<td>'+s.diffLabel+'</td>';
+    html += '<td>'+s.score+'</td>';
+    html += '<td>'+s.accuracy+'%</td>';
+    html += '<td>'+s.bestStreak+'</td>';
+    html += '<td>'+special+'</td>';
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('history-body').innerHTML = html;
+}
+function clearHistory() {
+  if (confirm('確定要清除所有訓練紀錄嗎？')) {
+    localStorage.removeItem(SESSION_KEY);
+    renderHistory(currentFilter);
+  }
+}
 </script>
