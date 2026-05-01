@@ -112,7 +112,7 @@
       <h2 class="subtitle">射擊模擬系統</h2>
       <div style="width:60px;height:2px;background:#3a5a3a;margin:0 auto 28px;"></div>
       <button class="btn" onclick="showScreen('game-select')">開始訓練</button>
-      <button class="btn" onclick="showScreen('settings')">系統設定</button>
+      <button class="btn" onclick="showScreen('settings-screen')">系統設定</button>
       <div style="margin-top:24px;font-size:0.65rem;color:#999;letter-spacing:3px;">OT REHABILITATION SYSTEM v1.0</div>
     </div>
   </div>
@@ -334,7 +334,7 @@ function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
-  if (id === 'menu-screen' && ytReady) { ytPlayer.playVideo(); }
+
 }
 function goBackFromSettings() { showScreen(settingsFrom); }
 function updateSetting(type) {
@@ -621,7 +621,7 @@ function startCountdown() {
   cd.classList.add('active');
   let count = 3;
   document.getElementById('cd-text').textContent = count;
-  if(ytReady) ytPlayer.pauseVideo();
+
   const iv = setInterval(()=>{
     count--;
     if(count > 0) { document.getElementById('cd-text').textContent = count; }
@@ -826,7 +826,7 @@ window.addEventListener('resize', () => {
 // Settings screen source tracking
 const origShowScreen = showScreen;
 window.showScreen = function(id) {
-  if(id==='settings') { settingsFrom = document.querySelector('.screen.active')?.id || 'menu-screen'; }
+  if(id==='settings-screen') { settingsFrom = document.querySelector('.screen.active')?.id || 'menu-screen'; }
   origShowScreen(id);
 };
 </script>
